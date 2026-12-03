@@ -14,11 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
   CommandEmpty,
@@ -79,9 +75,26 @@ export function ProductsView({
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Extract unique categories from catalog products
-  const uniqueCategories = Array.from(
-    new Set(products.map((p) => p.category).filter(Boolean))
-  );
+  const uniqueCategories = Array.from(new Set(products.map((p) => p.category).filter(Boolean)));
+
+  const flyersById = new Map(flyers.map((f) => [f.id, f]));
+  const merchantNames = new Map(merchants.map((m) => [m.id, m.name]));
+  const flyerTitle = (f: ApiFlyer) => {
+    const merchant = merchantNames.get(f.merchantId);
+    return merchant ? `${merchant} · ${f.title}` : f.title;
+  };
+  const sortedFlyers = [...flyers].sort((a, b) => flyerTitle(a).localeCompare(flyerTitle(b)));
+  const flyerOptionLabel = (id: string) => {
+    if (id === ALL_FLYERS) return "All Flyers";
+    if (id === NO_FLYER) return "No flyer";
+    const flyer = flyersById.get(id);
+    return flyer ? flyerTitle(flyer) : "Unknown flyer";
+  };
+  const productCountByFlyer = new Map<string, number>();
+  for (const p of products) {
+    const key = p.flyerId ?? "";
+    productCountByFlyer.set(key, (productCountByFlyer.get(key) ?? 0) + 1);
+  }
 
   const filtered = products.filter((p) => {
     const matchesSearch =
@@ -162,6 +175,61 @@ export function ProductsView({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
+            {/* Searchable flyer filter */}
+            <Popover open={flyerOpen} onOpenChange={setFlyerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  role="combobox"
+                  size="sm"
+                  aria-expanded={flyerOpen}
+                  aria-label="Filter by flyer"
+                  className="h-8 text-xs justify-between w-56 font-normal"
+                >
+                  <span className="truncate">{flyerOptionLabel(flyerFilter)}</span>
+                  <ChevronsUpDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-[280px] p-0" align="end">
+                <Command>
+                  <CommandInput placeholder="Search flyer..." className="h-8 text-xs" />
+                  <CommandList>
+                    <CommandEmpty>No flyer found.</CommandEmpty>
+                    <CommandGroup>
+                      {[ALL_FLYERS, NO_FLYER, ...sortedFlyers.map((f) => f.id)].map((id) => (
+                        <CommandItem
+                          key={id}
+                          // cmdk matches on value, so search by title rather than id.
+                          value={`${flyerOptionLabel(id)} ${id}`}
+                          onSelect={() => {
+                            setFlyerFilter(id);
+                            setFlyerOpen(false);
+                            setCurrentPage(1);
+                          }}
+                          className="text-xs cursor-pointer flex items-center justify-between"
+                        >
+                          <span className="truncate">
+                            {flyerOptionLabel(id)}
+                            {id !== ALL_FLYERS && (
+                              <span className="ml-1 text-muted-foreground">
+                                ({productCountByFlyer.get(id === NO_FLYER ? "" : id) ?? 0})
+                              </span>
+                            )}
+                          </span>
+                          <Check
+                            className={cn(
+                              "h-3.5 w-3.5 shrink-0",
+                              flyerFilter === id ? "opacity-100" : "opacity-0",
+                            )}
+                          />
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
             {/* Search and Select Category Combobox */}
             <Popover open={categoryOpen} onOpenChange={setCategoryOpen}>
               <PopoverTrigger asChild>
@@ -197,7 +265,7 @@ export function ProductsView({
                         <Check
                           className={cn(
                             "h-3.5 w-3.5",
-                            categoryFilter === "all" ? "opacity-100" : "opacity-0"
+                            categoryFilter === "all" ? "opacity-100" : "opacity-0",
                           )}
                         />
                       </CommandItem>
@@ -216,7 +284,7 @@ export function ProductsView({
                           <Check
                             className={cn(
                               "h-3.5 w-3.5",
-                              categoryFilter === cat ? "opacity-100" : "opacity-0"
+                              categoryFilter === cat ? "opacity-100" : "opacity-0",
                             )}
                           />
                         </CommandItem>
@@ -267,7 +335,10 @@ export function ProductsView({
                 const savingsPct = hasDiscount ? Math.round(((reg - off) / reg) * 100) : 0;
 
                 return (
-                  <TableRow key={p.id} className="text-xs group hover:bg-muted/40 transition-colors">
+                  <TableRow
+                    key={p.id}
+                    className="text-xs group hover:bg-muted/40 transition-colors"
+                  >
                     <TableCell className="p-2">
                       <div className="h-9 w-9 rounded border bg-muted/30 flex items-center justify-center overflow-hidden">
                         {p.imageUrl ? (
@@ -281,8 +352,11 @@ export function ProductsView({
                         )}
                       </div>
                     </TableCell>
-                    <TableCell className="font-semibold text-foreground max-w-[200px] truncate">
-                      {p.name}
+                    <TableCell className="max-w-[220px]">
+                      <p className="font-semibold text-foreground truncate">{p.name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">
+                        {p.flyerId ? flyerOptionLabel(p.flyerId) : "No flyer"}
+                      </p>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{p.brand}</TableCell>
                     <TableCell>
@@ -354,7 +428,7 @@ export function ProductsView({
                       onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                       className={cn(
                         "h-8 text-xs cursor-pointer",
-                        validPage === 1 ? "pointer-events-none opacity-50" : ""
+                        validPage === 1 ? "pointer-events-none opacity-50" : "",
                       )}
                     />
                   </PaginationItem>
@@ -394,7 +468,7 @@ export function ProductsView({
                       onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                       className={cn(
                         "h-8 text-xs cursor-pointer",
-                        validPage === totalPages ? "pointer-events-none opacity-50" : ""
+                        validPage === totalPages ? "pointer-events-none opacity-50" : "",
                       )}
                     />
                   </PaginationItem>

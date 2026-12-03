@@ -699,6 +699,7 @@ function AdminContent() {
             <ProductsView
               products={catalogProducts}
               merchants={merchantsList}
+              flyers={flyersList}
               onNavigateToAddProduct={() => handleSelectView("add-product")}
               onNavigateToEditProduct={(id) =>
                 navigate({

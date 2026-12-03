@@ -102,7 +102,9 @@ export function ProductFormScreen({
   const [options, setOptions] = useState<ProductOption[]>(product?.options ?? []);
   const [flyerId, setFlyerId] = useState(product?.flyerId || flyers[0]?.id || "");
   // Empty means the flyer shows this product without a price.
-  const [regularPrice, setRegularPrice] = useState(product ? String(product.regularPrice ?? "") : "4.99");
+  const [regularPrice, setRegularPrice] = useState(
+    product ? String(product.regularPrice ?? "") : "4.99",
+  );
   const [offerPrice, setOfferPrice] = useState(product ? String(product.offerPrice ?? "") : "3.49");
   const [merchantId, setMerchantId] = useState(product?.merchantId || merchants[0]?.id || "");
   const [description, setDescription] = useState(product?.description || "");

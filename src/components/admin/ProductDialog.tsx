@@ -206,7 +206,8 @@ export function ProductDialog({
         options: cleanOptions,
         flyerId: effectiveFlyerId,
         // Both empty: the flyer shows this product without a price.
-        regularPrice: regularPrice.trim() === "" ? (offerPrice.trim() === "" ? null : offNum) : regNum,
+        regularPrice:
+          regularPrice.trim() === "" ? (offerPrice.trim() === "" ? null : offNum) : regNum,
         offerPrice: offerPrice.trim() === "" ? null : offNum,
         description: description.trim() || `${brand.trim()} ${name.trim()} promotional deal item.`,
         merchantId: merchantId || undefined,
