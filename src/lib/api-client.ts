@@ -1,6 +1,6 @@
 /**
- * Backend API Client for Snatchup Admin Portal
- * Connects directly to the Neon-backed Snatchup REST API.
+ * Backend API Client for the Swippe Admin Portal
+ * Connects directly to the Neon-backed REST API for the Swippe.
  */
 
 import type { Patch } from "@/lib/utils";

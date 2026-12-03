@@ -63,8 +63,8 @@ export const Route = createFileRoute("/admin")({
   }),
   head: () => ({
     meta: [
-      { title: "Snatchup Admin" },
-      { name: "description", content: "Snatchup Admin Management Portal" },
+      { title: "the Swippe Admin" },
+      { name: "description", content: "the Swippe Admin Management Portal" },
     ],
   }),
   component: AdminPageWrapper,

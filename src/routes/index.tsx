@@ -10,8 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Sign In — Snatchup Admin" },
-      { name: "description", content: "Sign in to Snatchup Admin" },
+      { title: "Sign In — the Swippe Admin" },
+      { name: "description", content: "Sign in to the Swippe Admin" },
     ],
   }),
   component: IndexRouteWrapper,

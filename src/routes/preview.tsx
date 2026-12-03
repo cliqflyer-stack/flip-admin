@@ -62,7 +62,7 @@ export const Route = createFileRoute("/preview")({
   }),
   head: () => ({
     meta: [
-      { title: "Dynamic Shopper Preview — Snatchup Interactive Flyers" },
+      { title: "Dynamic Shopper Preview — the Swippe Interactive Flyers" },
       {
         name: "description",
         content:

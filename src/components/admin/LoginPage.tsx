@@ -52,7 +52,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
     try {
       const res = await login(email, password);
       if (res.success) {
-        toast.success("Welcome back! Signed in to Snatchup Admin.");
+        toast.success("Welcome back! Signed in to the Swippe Admin.");
         onLoginSuccess?.();
       } else {
         setError(res.error || "Authentication failed. Please check your credentials.");
@@ -230,7 +230,7 @@ export function LoginPage({ onLoginSuccess }: LoginPageProps) {
 
       {/* Minimal Footer */}
       <footer className="w-full max-w-5xl mx-auto text-center text-xs text-muted-foreground pt-4">
-        <span>&copy; {new Date().getFullYear()} Snatchup Admin. All rights reserved.</span>
+        <span>&copy; {new Date().getFullYear()} the Swippe Admin. All rights reserved.</span>
       </footer>
     </div>
   );
