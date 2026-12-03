@@ -1,6 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, Loader2, RefreshCw, Scan, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  Loader2,
+  RefreshCw,
+  Scan,
+  Sparkles,
+  SquareDashedMousePointer,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -36,6 +44,7 @@ import {
   type ExtractionFlag,
   type ExtractionJob,
   type ExtractionSelection,
+  formatPrice,
 } from "@/lib/api-client";
 
 interface Props {
@@ -55,9 +64,15 @@ const FLAG_LABELS: Record<ExtractionFlag, string> = {
   SEVERAL_PRICES: "More than one price nearby",
   LOW_OCR_CONFIDENCE: "Text was hard to read",
   AI_READ: "Read by AI: check the name and price",
+  NO_PRICE: "No price printed: leave it empty or type one",
+  MANUAL: "Drawn by hand",
 };
 
 const NEW_PRODUCT = "new";
+/** Drawn boxes smaller than this (share of the flyer) are treated as stray clicks. */
+const MIN_DRAWN_SIZE = 0.02;
+
+type Box = ExtractedItem["box"];
 
 interface Draft {
   selected: boolean;
@@ -67,18 +82,44 @@ interface Draft {
   productId: string;
 }
 
+/** A product region the admin drew on the flyer; it has no extraction item yet. */
+interface DrawnRegion {
+  key: string;
+  box: Box;
+  draft: Draft;
+}
+
 const initialDraft = (item: ExtractedItem): Draft => ({
   selected: !item.needsReview && !item.applied,
   name: item.name,
-  offerPrice: item.offerPrice.toFixed(2),
+  offerPrice: item.offerPrice?.toFixed(2) ?? "",
   regularPrice: item.regularPrice?.toFixed(2) ?? "",
   productId: item.matchedProductId ?? NEW_PRODUCT,
 });
 
+const emptyDraft = (): Draft => ({
+  selected: true,
+  name: "",
+  offerPrice: "",
+  regularPrice: "",
+  productId: NEW_PRODUCT,
+});
+
 const isValid = (d: Draft) =>
   Boolean(d.name.trim()) &&
-  Number(d.offerPrice) > 0 &&
-  (d.regularPrice === "" || Number(d.regularPrice) > 0);
+  (d.offerPrice === "" || Number(d.offerPrice) > 0) &&
+  (d.regularPrice === "" || (d.offerPrice !== "" && Number(d.regularPrice) > 0));
+
+const toPrice = (value: string) => (value === "" ? null : Number(value));
+
+const boxStyle = (box: Box) => ({
+  left: `${box.x * 100}%`,
+  top: `${box.y * 100}%`,
+  width: `${box.width * 100}%`,
+  height: `${box.height * 100}%`,
+});
+
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Unknown error");
 
@@ -118,8 +159,74 @@ export function AutoDetectHotspotsDialog({
       return { ...prev, [key]: { ...(prev[key] ?? initialDraft(item)), ...change } };
     });
 
+  // Hand-drawn regions belong to the reading they were drawn on.
+  const [drawn, setDrawn] = useState<{ jobId: string | null; regions: DrawnRegion[] }>({
+    jobId: null,
+    regions: [],
+  });
+  const regions = job && drawn.jobId === job.id && !running && !outdated ? drawn.regions : [];
+  const [drawMode, setDrawMode] = useState(false);
+  const [sketch, setSketch] = useState<{ start: { x: number; y: number }; box: Box } | null>(null);
+  const editRegion = (key: string, change: Partial<Draft>) =>
+    setDrawn((prev) => ({
+      ...prev,
+      regions: prev.regions.map((r) =>
+        r.key === key ? { ...r, draft: { ...r.draft, ...change } } : r,
+      ),
+    }));
+  const removeRegion = (key: string) =>
+    setDrawn((prev) => ({ ...prev, regions: prev.regions.filter((r) => r.key !== key) }));
+
+  const pointFrom = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    return {
+      x: clamp01((e.clientX - rect.left) / rect.width),
+      y: clamp01((e.clientY - rect.top) / rect.height),
+    };
+  };
+  const boxBetween = (a: { x: number; y: number }, b: { x: number; y: number }): Box => ({
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    width: Math.abs(a.x - b.x),
+    height: Math.abs(a.y - b.y),
+  });
+  const drawHandlers = drawMode
+    ? {
+        onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const start = pointFrom(e);
+          setSketch({ start, box: { ...start, width: 0, height: 0 } });
+        },
+        onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => {
+          if (sketch) setSketch({ ...sketch, box: boxBetween(sketch.start, pointFrom(e)) });
+        },
+        onPointerUp: () => {
+          if (!sketch || !job) return setSketch(null);
+          const { box } = sketch;
+          setSketch(null);
+          if (box.width < MIN_DRAWN_SIZE || box.height < MIN_DRAWN_SIZE) return;
+          const key = `d${Date.now().toString(36)}`;
+          setDrawn((prev) => ({
+            jobId: job.id,
+            regions: [
+              { key, box, draft: emptyDraft() },
+              ...(prev.jobId === job.id ? prev.regions : []),
+            ],
+          }));
+          setActiveId(key);
+          setDrawMode(false);
+          // Let the new card render before moving focus to its name field.
+          requestAnimationFrame(() => document.getElementById(`name-${key}`)?.focus());
+        },
+        onPointerCancel: () => setSketch(null),
+      }
+    : {};
+
   const chosen = items.filter((item) => draftFor(item).selected);
-  const invalid = chosen.some((item) => !isValid(draftFor(item)));
+  const chosenRegions = regions.filter((r) => r.draft.selected);
+  const chosenCount = chosen.length + chosenRegions.length;
+  const invalid =
+    chosen.some((item) => !isValid(draftFor(item))) || chosenRegions.some((r) => !isValid(r.draft));
 
   const start = useMutation({
     mutationFn: () => startFlyerExtraction(flyer.id),
@@ -129,26 +236,39 @@ export function AutoDetectHotspotsDialog({
 
   const apply = useMutation({
     mutationFn: async (jobId: string) => {
-      const selections: ExtractionSelection[] = chosen.map((item) => {
-        const d = draftFor(item);
-        return {
+      const fromDraft = (d: Draft) => ({
+        name: d.name.trim(),
+        offerPrice: toPrice(d.offerPrice),
+        regularPrice: toPrice(d.regularPrice),
+        productId: d.productId === NEW_PRODUCT ? null : d.productId,
+      });
+      const selections: ExtractionSelection[] = [
+        ...chosen.map((item) => ({
+          ...fromDraft(draftFor(item)),
           itemId: item.id,
-          name: d.name.trim(),
           brand: item.brand,
           description: item.description,
           category: item.category,
           unit: item.unit,
-          offerPrice: Number(d.offerPrice),
-          regularPrice: d.regularPrice === "" ? null : Number(d.regularPrice),
           box: item.box,
-          productId: d.productId === NEW_PRODUCT ? null : d.productId,
-        };
-      });
+        })),
+        ...chosenRegions.map((region) => ({
+          ...fromDraft(region.draft),
+          itemId: null,
+          brand: "",
+          description: "",
+          category: "General",
+          unit: "each",
+          box: region.box,
+        })),
+      ];
       const result = await applyFlyerExtraction(jobId, selections, replaceExisting);
       await onApplied();
       return result;
     },
     onSuccess: async ({ applied, skipped }) => {
+      // Saved regions come back as items of the reading.
+      setDrawn({ jobId: null, regions: [] });
       await queryClient.invalidateQueries({ queryKey });
       const note = skipped ? `; ${skipped} skipped because that area is already mapped` : "";
       toast.success(`Saved ${applied} hotspots${note}.`);
@@ -164,7 +284,9 @@ export function AutoDetectHotspotsDialog({
     if (outdated) return "The flyer image changed. Read it again.";
     if (job?.status === "failed") return `Reading failed: ${job.errorMessage}`;
     if (!job) return "This flyer has not been read yet.";
-    return items.length === 0 ? "No prices were found on this flyer." : null;
+    return items.length === 0 && regions.length === 0
+      ? "No products were found. Use Draw product to mark them by hand."
+      : null;
   })();
   const busy = running || start.isPending;
 
@@ -200,46 +322,88 @@ export function AutoDetectHotspotsDialog({
         </DialogHeader>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-hidden py-3 md:flex-row">
-          <div className="min-h-[300px] flex-1 overflow-auto rounded-xl border bg-muted/20 p-2">
-            <div className="relative mx-auto w-full max-w-md">
-              <img
-                src={resolveImageUrl(flyer.flyerImageUrl)}
-                alt={flyer.title}
-                className="block w-full select-none"
-              />
-              {items.map((item) => (
-                <button
-                  type="button"
-                  key={item.id}
-                  aria-label={`Highlight ${draftFor(item).name}`}
-                  onClick={() => {
-                    setActiveId(item.id);
-                    document
-                      .getElementById(`extracted-${item.id}`)
-                      ?.scrollIntoView({ block: "nearest" });
-                  }}
-                  style={{
-                    left: `${item.box.x * 100}%`,
-                    top: `${item.box.y * 100}%`,
-                    width: `${item.box.width * 100}%`,
-                    height: `${item.box.height * 100}%`,
-                  }}
-                  className={`absolute rounded-sm border-2 ${
-                    activeId === item.id
-                      ? "z-10 border-primary bg-primary/25"
-                      : item.needsReview
-                        ? "border-amber-500 bg-amber-500/10"
-                        : "border-emerald-500 bg-emerald-500/10"
-                  }`}
+          <div className="flex min-h-[300px] flex-1 flex-col overflow-hidden rounded-xl border bg-muted/20">
+            <div className="flex flex-wrap items-center gap-2 border-b bg-background/80 p-2">
+              <Button
+                type="button"
+                variant={drawMode ? "default" : "outline"}
+                size="sm"
+                aria-pressed={drawMode}
+                onClick={() => setDrawMode((on) => !on)}
+                disabled={!job || running || outdated || job.status === "failed"}
+                className="h-11 gap-1.5 text-xs"
+              >
+                <SquareDashedMousePointer className="h-3.5 w-3.5" aria-hidden />
+                {drawMode ? "Cancel drawing" : "Draw product"}
+              </Button>
+              <p className="text-[11px] text-muted-foreground">
+                {drawMode
+                  ? "Drag a box around the product photo and its text."
+                  : "Missed a product? Draw a box around it and fill in its details."}
+              </p>
+            </div>
+            <div className="flex-1 overflow-auto p-2">
+              <div
+                className={`relative mx-auto w-full max-w-md ${drawMode ? "cursor-crosshair touch-none" : ""}`}
+                {...drawHandlers}
+              >
+                <img
+                  src={resolveImageUrl(flyer.flyerImageUrl)}
+                  alt={flyer.title}
+                  draggable={false}
+                  className="block w-full select-none"
                 />
-              ))}
+                {[
+                  ...regions.map((r) => ({
+                    id: r.key,
+                    box: r.box,
+                    name: r.draft.name,
+                    tone: "drawn",
+                  })),
+                  ...items.map((item) => ({
+                    id: item.id,
+                    box: item.box,
+                    name: draftFor(item).name,
+                    tone: item.needsReview ? "review" : "ok",
+                  })),
+                ].map(({ id, box, name, tone }) => (
+                  <button
+                    type="button"
+                    key={id}
+                    aria-label={`Highlight ${name || "drawn product"}`}
+                    onClick={() => {
+                      setActiveId(id);
+                      document
+                        .getElementById(`extracted-${id}`)
+                        ?.scrollIntoView({ block: "nearest" });
+                    }}
+                    style={boxStyle(box)}
+                    className={`absolute rounded-sm border-2 ${drawMode ? "pointer-events-none" : ""} ${
+                      activeId === id
+                        ? "z-10 border-primary bg-primary/25"
+                        : tone === "drawn"
+                          ? "border-dashed border-sky-500 bg-sky-500/10"
+                          : tone === "review"
+                            ? "border-amber-500 bg-amber-500/10"
+                            : "border-emerald-500 bg-emerald-500/10"
+                    }`}
+                  />
+                ))}
+                {sketch && (
+                  <div
+                    aria-hidden
+                    style={boxStyle(sketch.box)}
+                    className="pointer-events-none absolute rounded-sm border-2 border-dashed border-primary bg-primary/15"
+                  />
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex min-h-0 w-full flex-1 flex-col overflow-hidden rounded-xl border bg-card md:w-[26rem] md:flex-none">
             <div className="flex items-center justify-between border-b bg-muted/30 p-3">
               <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                Deals ({items.length})
+                Deals ({items.length + regions.length})
               </h4>
               <Badge variant="outline" className="text-[10px]">
                 {items.filter((i) => i.needsReview && !i.applied).length} need review
@@ -271,89 +435,33 @@ export function AutoDetectHotspotsDialog({
                   <p>{status}</p>
                 </div>
               )}
-              {items.map((item) => {
-                const d = draftFor(item);
-                return (
-                  <div
-                    key={item.id}
-                    id={`extracted-${item.id}`}
-                    onFocusCapture={() => setActiveId(item.id)}
-                    className={`space-y-2 rounded-lg border p-2.5 text-xs ${
-                      activeId === item.id ? "border-primary bg-primary/5" : "bg-background"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Checkbox
-                        checked={d.selected}
-                        onCheckedChange={(v) => edit(item, { selected: v === true })}
-                        aria-label={`Include ${d.name}`}
-                      />
-                      <Input
-                        value={d.name}
-                        onChange={(e) => edit(item, { name: e.target.value })}
-                        aria-label="Product name"
-                        className="h-8 flex-1 text-xs font-semibold"
-                      />
-                      {item.applied && <Badge variant="secondary">Added</Badge>}
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor={`offer-${item.id}`} className="text-[10px]">
-                        Deal $
-                      </Label>
-                      <Input
-                        id={`offer-${item.id}`}
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        value={d.offerPrice}
-                        onChange={(e) => edit(item, { offerPrice: e.target.value })}
-                        className="h-8 w-20 text-xs font-bold"
-                      />
-                      <Label htmlFor={`regular-${item.id}`} className="text-[10px]">
-                        Regular $
-                      </Label>
-                      <Input
-                        id={`regular-${item.id}`}
-                        type="number"
-                        min="0.01"
-                        step="0.01"
-                        placeholder="none"
-                        value={d.regularPrice}
-                        onChange={(e) => edit(item, { regularPrice: e.target.value })}
-                        className="h-8 w-20 text-xs"
-                      />
-                      {item.badgeText && (
-                        <Badge variant="outline" className="truncate text-[9px]">
-                          {item.badgeText}
-                        </Badge>
-                      )}
-                    </div>
-                    {item.flags.length > 0 && (
-                      <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                        {item.flags.map((f) => FLAG_LABELS[f]).join(" · ")}
-                      </p>
-                    )}
-                    <Select
-                      value={d.productId}
-                      onValueChange={(productId) => edit(item, { productId })}
-                    >
-                      <SelectTrigger className="h-8 text-[11px]" aria-label="Product to link">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value={NEW_PRODUCT} className="text-xs font-medium">
-                          + New product (photo cropped from flyer)
-                        </SelectItem>
-                        {catalogProducts.map((p) => (
-                          <SelectItem key={p.id} value={p.id} className="text-xs">
-                            {p.name} (${Number(p.offerPrice || 0).toFixed(2)})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                );
-              })}
+              {regions.map((region) => (
+                <DealCard
+                  key={region.key}
+                  id={region.key}
+                  draft={region.draft}
+                  active={activeId === region.key}
+                  onFocus={() => setActiveId(region.key)}
+                  onChange={(change) => editRegion(region.key, change)}
+                  onRemove={() => removeRegion(region.key)}
+                  flags={["MANUAL"]}
+                  catalogProducts={catalogProducts}
+                />
+              ))}
+              {items.map((item) => (
+                <DealCard
+                  key={item.id}
+                  id={item.id}
+                  draft={draftFor(item)}
+                  active={activeId === item.id}
+                  onFocus={() => setActiveId(item.id)}
+                  onChange={(change) => edit(item, change)}
+                  applied={item.applied}
+                  badgeText={item.badgeText}
+                  flags={item.flags}
+                  catalogProducts={catalogProducts}
+                />
+              ))}
             </div>
           </div>
         </div>
@@ -379,7 +487,7 @@ export function AutoDetectHotspotsDialog({
           </Button>
           <Button
             onClick={() => job && apply.mutate(job.id)}
-            disabled={!chosen.length || invalid || hasUnsavedChanges || apply.isPending}
+            disabled={!chosenCount || invalid || hasUnsavedChanges || apply.isPending}
             className="h-11 gap-1.5 text-xs font-semibold"
           >
             {apply.isPending ? (
@@ -387,10 +495,130 @@ export function AutoDetectHotspotsDialog({
             ) : (
               <CheckCircle2 className="h-3.5 w-3.5" />
             )}
-            Add {chosen.length} hotspots
+            Add {chosenCount} hotspots
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+interface DealCardProps {
+  id: string;
+  draft: Draft;
+  active: boolean;
+  onFocus: () => void;
+  onChange: (change: Partial<Draft>) => void;
+  onRemove?: () => void;
+  applied?: boolean;
+  badgeText?: string;
+  flags: ExtractionFlag[];
+  catalogProducts: ApiProduct[];
+}
+
+function DealCard({
+  id,
+  draft: d,
+  active,
+  onFocus,
+  onChange,
+  onRemove,
+  applied = false,
+  badgeText = "",
+  flags,
+  catalogProducts,
+}: DealCardProps) {
+  const label = d.name.trim() || "drawn product";
+  return (
+    <div
+      id={`extracted-${id}`}
+      onFocusCapture={onFocus}
+      className={`space-y-2 rounded-lg border p-2.5 text-xs ${
+        active ? "border-primary bg-primary/5" : "bg-background"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <Checkbox
+          checked={d.selected}
+          onCheckedChange={(v) => onChange({ selected: v === true })}
+          aria-label={`Include ${label}`}
+        />
+        <Input
+          id={`name-${id}`}
+          value={d.name}
+          placeholder="Product name"
+          onChange={(e) => onChange({ name: e.target.value })}
+          aria-label="Product name"
+          className="h-8 flex-1 text-xs font-semibold"
+        />
+        {applied && <Badge variant="secondary">Added</Badge>}
+        {onRemove && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={onRemove}
+            aria-label={`Remove ${label}`}
+            className="h-11 w-11 shrink-0"
+          >
+            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        <Label htmlFor={`offer-${id}`} className="text-[10px]">
+          Deal $
+        </Label>
+        <Input
+          id={`offer-${id}`}
+          type="number"
+          min="0.01"
+          step="0.01"
+          placeholder="none"
+          value={d.offerPrice}
+          onChange={(e) => onChange({ offerPrice: e.target.value })}
+          className="h-8 w-20 text-xs font-bold"
+        />
+        <Label htmlFor={`regular-${id}`} className="text-[10px]">
+          Regular $
+        </Label>
+        <Input
+          id={`regular-${id}`}
+          type="number"
+          min="0.01"
+          step="0.01"
+          placeholder="none"
+          value={d.regularPrice}
+          disabled={d.offerPrice === ""}
+          onChange={(e) => onChange({ regularPrice: e.target.value })}
+          className="h-8 w-20 text-xs"
+        />
+        {badgeText && (
+          <Badge variant="outline" className="truncate text-[9px]">
+            {badgeText}
+          </Badge>
+        )}
+      </div>
+      {flags.length > 0 && (
+        <p className="text-[11px] text-amber-700 dark:text-amber-400">
+          {flags.map((f) => FLAG_LABELS[f]).join(" · ")}
+        </p>
+      )}
+      <Select value={d.productId} onValueChange={(productId) => onChange({ productId })}>
+        <SelectTrigger className="h-8 text-[11px]" aria-label="Product to link">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={NEW_PRODUCT} className="text-xs font-medium">
+            + New product (photo cropped from flyer)
+          </SelectItem>
+          {catalogProducts.map((p) => (
+            <SelectItem key={p.id} value={p.id} className="text-xs">
+              {p.name} ({formatPrice(p.offerPrice)})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }

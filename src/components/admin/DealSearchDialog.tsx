@@ -26,6 +26,7 @@ import {
   searchDeals,
   resolveImageUrl,
   type DealSearchResult,
+  formatPrice,
 } from "@/lib/api-client";
 
 interface Props {
@@ -225,7 +226,7 @@ export function DealSearchDialog({
                   {/* Pricing */}
                   <div className="flex items-center gap-2 mt-1">
                     <span className="font-black text-rose-600 text-base">
-                      ${Number(item.offerPrice || 0).toFixed(2)}
+                      {formatPrice(item.offerPrice)}
                     </span>
                     {item.regularPrice && Number(item.regularPrice) > Number(item.offerPrice) && (
                       <span className="line-through text-xs text-muted-foreground">

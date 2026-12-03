@@ -39,14 +39,18 @@ import {
 import {
   deleteProduct,
   resolveImageUrl,
+  type ApiFlyer,
   type ApiProduct,
   type Merchant,
+  formatPrice,
 } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
 
 interface ProductsViewProps {
   products: ApiProduct[];
   merchants: Merchant[];
+  /** Used to filter products by the flyer they belong to. */
+  flyers?: ApiFlyer[];
   onNavigateToAddProduct: () => void;
   onNavigateToEditProduct: (productId: string) => void;
   onProductDeleted?: (id: string) => void;
@@ -54,10 +58,13 @@ interface ProductsViewProps {
 }
 
 const PAGE_SIZE = 20;
+const ALL_FLYERS = "all";
+const NO_FLYER = "none";
 
 export function ProductsView({
   products,
   merchants,
+  flyers = [],
   onNavigateToAddProduct,
   onNavigateToEditProduct,
   onProductDeleted,
@@ -66,6 +73,8 @@ export function ProductsView({
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("all");
   const [categoryOpen, setCategoryOpen] = useState(false);
+  const [flyerFilter, setFlyerFilter] = useState(ALL_FLYERS);
+  const [flyerOpen, setFlyerOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -80,7 +89,10 @@ export function ProductsView({
       p.brand.toLowerCase().includes(search.toLowerCase()) ||
       (p.sku && p.sku.toLowerCase().includes(search.toLowerCase()));
     const matchesCat = categoryFilter === "all" || p.category === categoryFilter;
-    return matchesSearch && matchesCat;
+    const matchesFlyer =
+      flyerFilter === ALL_FLYERS ||
+      (flyerFilter === NO_FLYER ? !p.flyerId : p.flyerId === flyerFilter);
+    return matchesSearch && matchesCat && matchesFlyer;
   });
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -283,10 +295,10 @@ export function ProductsView({
                       {p.sku || "—"}
                     </TableCell>
                     <TableCell className="text-right text-muted-foreground">
-                      ${Number(p.regularPrice).toFixed(2)}
+                      {formatPrice(p.regularPrice)}
                     </TableCell>
                     <TableCell className="text-right font-semibold text-emerald-600">
-                      ${Number(p.offerPrice).toFixed(2)}
+                      {formatPrice(p.offerPrice)}
                       {hasDiscount && (
                         <span className="ml-1 text-[10px] bg-emerald-500/10 text-emerald-600 px-1 py-0.5 rounded font-bold">
                           {savingsPct}% off

@@ -101,8 +101,9 @@ export function ProductFormScreen({
   const [upc, setUpc] = useState(product?.upc || "");
   const [options, setOptions] = useState<ProductOption[]>(product?.options ?? []);
   const [flyerId, setFlyerId] = useState(product?.flyerId || flyers[0]?.id || "");
-  const [regularPrice, setRegularPrice] = useState(product ? String(product.regularPrice) : "4.99");
-  const [offerPrice, setOfferPrice] = useState(product ? String(product.offerPrice) : "3.49");
+  // Empty means the flyer shows this product without a price.
+  const [regularPrice, setRegularPrice] = useState(product ? String(product.regularPrice ?? "") : "4.99");
+  const [offerPrice, setOfferPrice] = useState(product ? String(product.offerPrice ?? "") : "3.49");
   const [merchantId, setMerchantId] = useState(product?.merchantId || merchants[0]?.id || "");
   const [description, setDescription] = useState(product?.description || "");
   const [imageUrl, setImageUrl] = useState(product?.imageUrl || PRODUCT_PRESET_IMAGES[0]?.url || "");
@@ -152,8 +153,14 @@ export function ProductFormScreen({
       toast.error("Choose the flyer this product belongs to.");
       return;
     }
-    if (isNaN(regNum) || isNaN(offNum)) {
-      toast.error("Please enter valid prices.");
+    const noOffer = offerPrice.trim() === "";
+    const noRegular = regularPrice.trim() === "";
+    if ((!noOffer && !(offNum > 0)) || (!noRegular && !(regNum > 0))) {
+      toast.error("Please enter valid prices, or leave both empty when the flyer shows none.");
+      return;
+    }
+    if (noOffer && !noRegular) {
+      toast.error("Enter the deal price too, or clear the regular price.");
       return;
     }
 
@@ -170,8 +177,8 @@ export function ProductFormScreen({
           .map((o) => ({ label: o.label.trim(), value: o.value.trim() }))
           .filter((o) => o.label && o.value),
         flyerId: flyerId || null,
-        regularPrice: regularPrice.trim(),
-        offerPrice: offerPrice.trim(),
+        regularPrice: noRegular ? (noOffer ? null : offerPrice.trim()) : regularPrice.trim(),
+        offerPrice: noOffer ? null : offerPrice.trim(),
         merchantId: merchantId || undefined,
         description: description.trim() || undefined,
         imageUrl: imageUrl.trim() || undefined,
@@ -216,9 +223,9 @@ export function ProductFormScreen({
               <AdminFormSection
                 icon={Tag}
                 title="Pricing & Deal"
-                description="The offer price is highlighted on flyer hotspots with an automatic discount badge."
+                description="The offer price is highlighted on flyer hotspots with an automatic discount badge. Leave both empty when the flyer shows no price."
               >
-                <AdminFormField label="Regular Price" htmlFor="prod-reg-price" required>
+                <AdminFormField label="Regular Price" htmlFor="prod-reg-price">
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                       $
@@ -231,13 +238,12 @@ export function ProductFormScreen({
                       placeholder="4.99"
                       value={regularPrice}
                       onChange={(e) => setRegularPrice(e.target.value)}
-                      required
                       className={cn(adminInputClass, "pl-7 font-mono")}
                     />
                   </div>
                 </AdminFormField>
 
-                <AdminFormField label="Offer Price" htmlFor="prod-off-price" required>
+                <AdminFormField label="Offer Price" htmlFor="prod-off-price">
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm font-semibold text-emerald-600">
                       $
@@ -250,7 +256,6 @@ export function ProductFormScreen({
                       placeholder="3.49"
                       value={offerPrice}
                       onChange={(e) => setOfferPrice(e.target.value)}
-                      required
                       className={cn(
                         adminInputClass,
                         "pl-7 font-mono font-semibold text-emerald-600",

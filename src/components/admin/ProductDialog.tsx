@@ -117,8 +117,8 @@ export function ProductDialog({
       setUpc(productToEdit.upc || "");
       setOptions(productToEdit.options ?? []);
       setSelectedFlyerId(productToEdit.flyerId || flyerId || "");
-      setRegularPrice(String(productToEdit.regularPrice || "0.00"));
-      setOfferPrice(String(productToEdit.offerPrice || "0.00"));
+      setRegularPrice(String(productToEdit.regularPrice ?? ""));
+      setOfferPrice(String(productToEdit.offerPrice ?? ""));
       setDescription(productToEdit.description || "");
       setMerchantId(productToEdit.merchantId || merchants[0]?.id || "");
       setImageUrl(productToEdit.imageUrl || PRODUCT_PRESET_IMAGES[0]?.url || "");
@@ -180,6 +180,11 @@ export function ProductDialog({
       return;
     }
 
+    if (offerPrice.trim() === "" && regularPrice.trim() !== "") {
+      toast.error("Enter the offer price too, or clear the regular price");
+      return;
+    }
+
     const effectiveFlyerId = flyerId || selectedFlyerId || null;
     if (!effectiveFlyerId) {
       toast.error("Choose the flyer this product belongs to");
@@ -200,8 +205,9 @@ export function ProductDialog({
         upc: upc.trim() || null,
         options: cleanOptions,
         flyerId: effectiveFlyerId,
-        regularPrice: regNum,
-        offerPrice: offNum,
+        // Both empty: the flyer shows this product without a price.
+        regularPrice: regularPrice.trim() === "" ? (offerPrice.trim() === "" ? null : offNum) : regNum,
+        offerPrice: offerPrice.trim() === "" ? null : offNum,
         description: description.trim() || `${brand.trim()} ${name.trim()} promotional deal item.`,
         merchantId: merchantId || undefined,
         imageUrl: imageUrl.trim(),
@@ -512,7 +518,6 @@ export function ProductDialog({
                       min="0"
                       value={regularPrice}
                       onChange={(e) => setRegularPrice(e.target.value)}
-                      required
                       className="pl-6 text-xs font-mono"
                     />
                   </div>
@@ -536,7 +541,6 @@ export function ProductDialog({
                       min="0"
                       value={offerPrice}
                       onChange={(e) => setOfferPrice(e.target.value)}
-                      required
                       className="pl-6 text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/40"
                     />
                   </div>

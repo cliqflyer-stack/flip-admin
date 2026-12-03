@@ -328,7 +328,7 @@ export default function FlyerEditorCanvas({
                   key={`label-${hotspot.id}`}
                   x={hotspot.x * stageWidth}
                   y={labelY}
-                  text={`${displayName} ($${displayPrice.toFixed(2)})${isCustom ? " • Special" : ""}`}
+                  text={`${displayName}${displayPrice > 0 ? ` ($${displayPrice.toFixed(2)})` : ""}${isCustom ? " • Special" : ""}`}
                   fontSize={Math.max(10, Math.min(13, Math.round(11 * zoom)))}
                   fontStyle="600"
                   fill={isSelected ? STROKE_SELECTED : isCustom ? "#16a34a" : STROKE_IDLE}

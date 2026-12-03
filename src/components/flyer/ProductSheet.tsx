@@ -154,9 +154,9 @@ export function ProductSheet({
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex items-baseline gap-2">
                   <span className="text-2xl font-bold text-foreground">
-                    ${offerPrice.toFixed(2)}
+                    {offerPrice > 0 ? `$${offerPrice.toFixed(2)}` : "See in store"}
                   </span>
-                  {regularPrice > offerPrice && (
+                  {offerPrice > 0 && regularPrice > offerPrice && (
                     <span className="text-sm text-muted-foreground line-through">
                       ${regularPrice.toFixed(2)}
                     </span>

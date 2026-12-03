@@ -72,8 +72,9 @@ export interface ApiProduct {
   name: string;
   brand: string;
   description: string;
-  regularPrice: string | number;
-  offerPrice: string | number;
+  /** Null when the flyer shows the product without a price. */
+  regularPrice: string | number | null;
+  offerPrice: string | number | null;
   unit: string;
   category: string;
   sku?: string | null | undefined;
@@ -707,8 +708,9 @@ export interface DealSearchResult {
   brand: string;
   description: string;
   category: string;
-  regularPrice: string | number;
-  offerPrice: string | number;
+  /** Null when the flyer shows the product without a price. */
+  regularPrice: string | number | null;
+  offerPrice: string | number | null;
   unit: string;
   productImageUrl: string;
   hasHotspot: boolean;
@@ -737,7 +739,9 @@ export type ExtractionFlag =
   | "PRICE_MISMATCH"
   | "SEVERAL_PRICES"
   | "LOW_OCR_CONFIDENCE"
-  | "AI_READ";
+  | "AI_READ"
+  | "NO_PRICE"
+  | "MANUAL";
 
 export interface ExtractedItem {
   id: string;
@@ -746,7 +750,7 @@ export interface ExtractedItem {
   description: string;
   category: string;
   unit: string;
-  offerPrice: number;
+  offerPrice: number | null;
   regularPrice: number | null;
   badgeText: string;
   box: { x: number; y: number; width: number; height: number };
@@ -770,7 +774,17 @@ export interface ExtractionJob {
 export type ExtractionSelection = Pick<
   ExtractedItem,
   "name" | "brand" | "description" | "category" | "unit" | "offerPrice" | "regularPrice" | "box"
-> & { itemId: string; productId: string | null };
+> & {
+  /** null for a region drawn by hand in the review screen. */
+  itemId: string | null;
+  productId: string | null;
+};
+
+/** Display text for a product price that may be missing. */
+export const formatPrice = (value: string | number | null | undefined) =>
+  value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
+    ? "No price"
+    : `$${Number(value).toFixed(2)}`;
 
 export const isExtractionRunning = (job: ExtractionJob | null | undefined) =>
   job?.status === "queued" || job?.status === "processing";

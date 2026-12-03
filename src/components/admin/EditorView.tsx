@@ -67,6 +67,7 @@ import {
   type ApiProduct,
   type Merchant,
   type StoreLocation,
+  formatPrice,
 } from "@/lib/api-client";
 import { ProductDialog } from "./ProductDialog";
 import { FlyerExpiryDialog } from "./FlyerExpiryDialog";
@@ -749,7 +750,7 @@ export function EditorView({
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-foreground truncate">{p.name}</p>
                       <div className="flex items-center gap-2 text-[11px] text-muted-foreground mt-0.5">
-                        <span className="font-bold text-emerald-600">${Number(p.offerPrice).toFixed(2)}</span>
+                        <span className="font-bold text-emerald-600">{formatPrice(p.offerPrice)}</span>
                         {p.unit && <span>{p.unit}</span>}
                       </div>
                     </div>
@@ -919,7 +920,7 @@ export function EditorView({
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold truncate">{selectedProduct.name}</p>
                     <p className="text-[11px] text-emerald-600 font-bold">
-                      ${Number(selectedProduct.offerPrice || 0).toFixed(2)}
+                      {formatPrice(selectedProduct.offerPrice)}
                     </p>
                   </div>
                 </div>
@@ -999,7 +1000,7 @@ export function EditorView({
                   <SelectContent className="max-h-56">
                     {catalogProducts.map((p) => (
                       <SelectItem key={p.id} value={p.id} className="text-xs">
-                        {p.name} (${Number(p.offerPrice || 0).toFixed(2)})
+                        {p.name} ({formatPrice(p.offerPrice)})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -1026,7 +1027,7 @@ export function EditorView({
                     <Input
                       type="number"
                       step="0.01"
-                      placeholder={selectedProduct ? Number(selectedProduct.offerPrice || 0).toFixed(2) : "0.00"}
+                      placeholder={selectedProduct?.offerPrice != null ? Number(selectedProduct.offerPrice).toFixed(2) : "0.00"}
                       value={selectedHotspot.priceOverride ?? ""}
                       onChange={(e) => {
                         const val = e.target.value === "" ? null : e.target.value;
@@ -1036,7 +1037,7 @@ export function EditorView({
                     />
                   </div>
                   <p className="text-[10px] text-muted-foreground">
-                    Overrides base price ({selectedProduct ? `$${Number(selectedProduct.offerPrice || 0).toFixed(2)}` : "$0.00"}) for this circular.
+                    Overrides base price ({selectedProduct ? formatPrice(selectedProduct.offerPrice) : "none"}) for this circular.
                   </p>
                 </div>
 
