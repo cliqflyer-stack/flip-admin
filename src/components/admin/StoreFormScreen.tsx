@@ -25,6 +25,7 @@ import {
   adminInputClass,
 } from "./AdminFormLayout";
 import { InteractiveMapPicker } from "./InteractiveMapPicker";
+import { PlaceAutocomplete } from "./PlaceAutocomplete";
 import { FranchiseDialog } from "./FranchiseDialog";
 import {
   createStoreLocation,
@@ -32,6 +33,7 @@ import {
   uploadImage,
   resolveImageUrl,
   type Merchant,
+  type PlaceDetails,
   type StoreLocation,
 } from "@/lib/api-client";
 import { cn } from "@/lib/utils";
@@ -108,6 +110,17 @@ export function StoreFormScreen({
       setLongitude(coords.lng);
       toast.info(`Updated map to center of ${cityName}.`);
     }
+  };
+
+  const handlePlaceSelect = (place: PlaceDetails) => {
+    setLatitude(place.latitude);
+    setLongitude(place.longitude);
+    if (place.address) setAddress(place.address);
+    if (place.city) setCity(place.city);
+    if (place.province) setProvince(place.province);
+    if (place.postalCode) setPostalCode(place.postalCode);
+    if (!name.trim() && place.name) setName(place.name);
+    toast.success(`Pin moved to ${place.name || place.formattedAddress}.`);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -515,7 +528,7 @@ export function StoreFormScreen({
           <AdminFormSection
             icon={MapPin}
             title="Map Pin"
-            description="Drag or click the map to position this store precisely."
+            description="Search for the store, or drag or click the map to position it precisely."
             action={
               <Badge variant="outline" className="font-mono text-[10px]">
                 {latitude !== null && longitude !== null
@@ -524,6 +537,13 @@ export function StoreFormScreen({
               </Badge>
             }
           >
+            <PlaceAutocomplete
+              near={
+                latitude !== null && longitude !== null ? { lat: latitude, lng: longitude } : null
+              }
+              onSelect={handlePlaceSelect}
+              className="mb-3"
+            />
             <InteractiveMapPicker
               latitude={latitude}
               longitude={longitude}
