@@ -894,3 +894,64 @@ export async function searchDeals(params: {
   }
   return res.json();
 }
+
+// ─── Place search (Google Places via the API; the key never reaches the browser) ───
+
+export interface PlaceSuggestion {
+  placeId: string;
+  primaryText: string;
+  secondaryText: string;
+  description: string;
+}
+
+export interface PlaceDetails {
+  placeId: string;
+  name: string;
+  formattedAddress: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+  city: string;
+  province: string;
+  postalCode: string;
+  country: string;
+}
+
+async function placesError(res: Response, fallback: string): Promise<Error> {
+  const body = await res.json().catch(() => null);
+  if (res.status === 503) return new Error("Place search is not configured on the server.");
+  return new Error(body?.error || fallback);
+}
+
+export async function searchPlaces(
+  query: string,
+  sessionToken: string,
+  near?: { lat: number; lng: number } | null,
+  signal?: AbortSignal,
+): Promise<PlaceSuggestion[]> {
+  const params = new URLSearchParams({ q: query, sessionToken });
+  if (near) {
+    params.set("lat", String(near.lat));
+    params.set("lng", String(near.lng));
+  }
+  const init: RequestInit = { method: "GET" };
+  if (signal) init.signal = signal;
+  const res = await adminFetch(`${API_BASE}/api/v1/places/autocomplete?${params}`, init);
+  if (!res.ok) throw await placesError(res, "Place search failed");
+  const data = (await res.json()) as { suggestions: PlaceSuggestion[] };
+  return data.suggestions;
+}
+
+export async function fetchPlaceDetails(
+  placeId: string,
+  sessionToken: string,
+): Promise<PlaceDetails> {
+  const params = new URLSearchParams({ sessionToken });
+  const res = await adminFetch(
+    `${API_BASE}/api/v1/places/${encodeURIComponent(placeId)}?${params}`,
+    { method: "GET" },
+  );
+  if (!res.ok) throw await placesError(res, "Could not load that place");
+  const data = (await res.json()) as { place: PlaceDetails };
+  return data.place;
+}
