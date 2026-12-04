@@ -15,6 +15,8 @@ interface AuthContextType {
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
+  /** Replaces the cached profile, and the token when the API issued a new one. */
+  updateSession: (patch: Partial<AdminUser>, token?: string) => void;
 }
 
 const STORAGE_KEY = "flip_admin_session";
@@ -116,6 +118,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateSession = (patch: Partial<AdminUser>, token?: string) => {
+    setUser((current) => {
+      if (!current) return current;
+      const next = { ...current, ...patch };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+        if (token) localStorage.setItem(TOKEN_KEY, token);
+      } catch (e) {
+        console.warn("Could not persist session", e);
+      }
+      return next;
+    });
+  };
+
   const logout = () => {
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -134,6 +150,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         logout,
+        updateSession,
       }}
     >
       {children}

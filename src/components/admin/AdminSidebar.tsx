@@ -321,7 +321,7 @@ export function AdminSidebar({
               <div className="flex min-w-0 flex-1 flex-col leading-tight">
                 <span className="truncate font-semibold">{user?.name || "Administrator"}</span>
                 <span className="truncate text-[11px] text-muted-foreground">
-                  {user?.email || "admin@flip.local"}
+                  {user?.email || "admin@theswippe.com"}
                 </span>
               </div>
             </button>

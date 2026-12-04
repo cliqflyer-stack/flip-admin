@@ -501,6 +501,23 @@ export async function fetchCurrentUser(token: string): Promise<{ user: AuthUser 
   return data;
 }
 
+/** Changes the signed-in user's email. The response carries a token with the new email. */
+export async function updateAccountEmail(payload: {
+  email: string;
+  currentPassword: string;
+}): Promise<AuthResponse> {
+  const res = await adminFetch(`${API_BASE}/api/v1/auth/me/email`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Could not update email");
+  }
+  return data;
+}
+
 export function isFlyerExpired(flyer: ApiFlyer): boolean {
   if (!flyer.validTo) return false;
   return new Date(flyer.validTo) < new Date();

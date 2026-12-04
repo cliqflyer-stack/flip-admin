@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useTheme } from "@/lib/theme-provider";
 import { cn } from "@/lib/utils";
 import { AdminFormHeader, AdminFormPage, AdminFormSection } from "./AdminFormLayout";
+import { ChangeEmailForm } from "./ChangeEmailForm";
 
 const SETTINGS_NAV = [
   { id: "settings-appearance", label: "Appearance", icon: Palette },
@@ -230,6 +231,7 @@ export function SettingsView() {
                 Sign out
               </Button>
             </div>
+            <ChangeEmailForm />
           </AdminFormSection>
 
           {/* Local data */}
