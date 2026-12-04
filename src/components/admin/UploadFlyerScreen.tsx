@@ -69,6 +69,7 @@ import {
   canvasToFile,
   type SizingEvaluation,
 } from "@/lib/flyer-sizing";
+import { FLYER_FILE_ACCEPT, flyerFileKind, toFlyerImage } from "@/lib/flyer-file-convert";
 
 interface UploadFlyerScreenProps {
   merchants: Merchant[];
@@ -105,6 +106,7 @@ export function UploadFlyerScreen({
   const [cropDialogOpen, setCropDialogOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isAutoFitting, setIsAutoFitting] = useState(false);
+  const [isConverting, setIsConverting] = useState(false);
   const [isSheetDialogOpen, setIsSheetDialogOpen] = useState(false);
   const [autoDetectOnUpload, setAutoDetectOnUpload] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -130,9 +132,41 @@ export function UploadFlyerScreen({
     toast.info(`Expiry set to +${days} days (${futureDate}).`);
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const input = e.target;
+    const original = input.files?.[0];
+    // Lets the same file be picked again after a failed conversion.
+    input.value = "";
+    if (!original) return;
+
+    let file = original;
+    if (flyerFileKind(original) !== "image") {
+      setIsConverting(true);
+      const progress = toast.loading(`Converting ${original.name} to an image...`);
+      try {
+        const converted = await toFlyerImage(original);
+        file = converted.file;
+        if (converted.renderedPages < converted.totalPages) {
+          toast.warning(
+            `Only the first ${converted.renderedPages} of ${converted.totalPages} PDF pages were used. Split the PDF to upload the rest.`,
+            { id: progress, duration: 6000 },
+          );
+        } else {
+          toast.success(
+            converted.totalPages > 1
+              ? `${converted.totalPages} PDF pages combined into one scrolling flyer.`
+              : `${original.name} converted to an image.`,
+            { id: progress },
+          );
+        }
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Unknown error";
+        toast.error(`Could not read ${original.name}: ${message}`, { id: progress });
+        return;
+      } finally {
+        setIsConverting(false);
+      }
+    }
 
     setSelectedFile(file);
     const objectUrl = URL.createObjectURL(file);
@@ -164,7 +198,7 @@ export function UploadFlyerScreen({
     img.src = objectUrl;
 
     if (!title) {
-      setTitle(file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
+      setTitle(original.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, " "));
     }
   };
 
@@ -597,7 +631,9 @@ export function UploadFlyerScreen({
                   <p className="text-base font-semibold text-foreground">
                     Click to select a flyer image
                   </p>
-                  <p className="text-sm text-muted-foreground">JPG, PNG or WebP · up to 25 MB</p>
+                  <p className="text-sm text-muted-foreground">
+                    JPG, PNG, WebP, SVG or PDF · up to 25 MB
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
                   <Badge variant="secondary" className="font-normal">
@@ -803,10 +839,10 @@ export function UploadFlyerScreen({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp"
+              accept={FLYER_FILE_ACCEPT}
               className="hidden"
               onChange={handleFileChange}
-              disabled={isSubmitting}
+              disabled={isSubmitting || isConverting}
             />
           </AdminFormSection>
         </AdminFormBody>
@@ -839,7 +875,7 @@ export function UploadFlyerScreen({
           <Button
             type="submit"
             size="sm"
-            disabled={isSubmitting || !selectedFile}
+            disabled={isSubmitting || isConverting || !selectedFile}
             className="h-9 gap-1.5 px-5 text-xs font-semibold shadow-xs"
           >
             {isSubmitting ? (
