@@ -56,6 +56,8 @@ import {
   adminSelectTriggerClass,
 } from "./AdminFormLayout";
 import { ProductOptionsEditor } from "./ProductOptionsEditor";
+import { ProductLinkFields } from "./ProductLinkFields";
+import { isWebUrl } from "@/lib/product-links";
 import { cn } from "@/lib/utils";
 
 interface ProductFormScreenProps {
@@ -99,6 +101,7 @@ export function ProductFormScreen({
   const [unit, setUnit] = useState(product?.unit || "Each");
   const [sku, setSku] = useState(product?.sku || "");
   const [upc, setUpc] = useState(product?.upc || "");
+  const [webUrl, setWebUrl] = useState(product?.webUrl || "");
   const [options, setOptions] = useState<ProductOption[]>(product?.options ?? []);
   const [flyerId, setFlyerId] = useState(product?.flyerId || flyers[0]?.id || "");
   // Empty means the flyer shows this product without a price.
@@ -165,6 +168,10 @@ export function ProductFormScreen({
       toast.error("Enter the deal price too, or clear the regular price.");
       return;
     }
+    if (webUrl.trim() && !isWebUrl(webUrl.trim())) {
+      toast.error("Web URL must be a full address starting with https:// or http://");
+      return;
+    }
 
     setIsSubmitting(true);
     try {
@@ -175,6 +182,7 @@ export function ProductFormScreen({
         unit: unit.trim() || undefined,
         sku: sku.trim() || null,
         upc: upc.trim() || null,
+        webUrl: webUrl.trim() || null,
         options: options
           .map((o) => ({ label: o.label.trim(), value: o.value.trim() }))
           .filter((o) => o.label && o.value),
@@ -432,6 +440,8 @@ export function ProductFormScreen({
             </div>
 
             <ProductOptionsEditor value={options} onChange={setOptions} />
+
+            <ProductLinkFields webUrl={webUrl} onWebUrlChange={setWebUrl} productId={product?.id} />
           </AdminFormSection>
 
           {/* Imagery */}

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
-import { Check, Plus, ShoppingBag } from "lucide-react";
+import { ExternalLink, Share2, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,13 +15,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { resolveImageUrl } from "@/lib/api-client";
+import { isWebUrl, productShareUrl, shareDeal } from "@/lib/product-links";
 
 export interface ProductSheetProps {
   product: any | null;
   open?: boolean | undefined;
   onOpenChange?: (open: boolean) => void;
   onClose?: () => void;
-  onAddToList?: (product: any) => void;
 }
 
 // Heights mirror the mobile app's ProductBottomSheet: a compact peek, then 75% of the screen.
@@ -34,9 +34,7 @@ export function ProductSheet({
   open,
   onOpenChange,
   onClose,
-  onAddToList,
 }: ProductSheetProps) {
-  const [added, setAdded] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
 
   const isControlled = open !== undefined;
@@ -98,16 +96,11 @@ export function ProductSheet({
       : []),
   ];
 
-  const handleAdd = () => {
-    setAdded(true);
-    if (onAddToList && product) {
-      onAddToList(product);
-    }
-    toast.success(`Added ${product?.name} to your shopping list!`);
-    setTimeout(() => {
-      setAdded(false);
-      handleOpenChange(false);
-    }, 450);
+  const handleShare = async () => {
+    if (!product) return;
+    const outcome = await shareDeal(product.name, productShareUrl(product.id));
+    if (outcome === "copied") toast.success("Deal link copied");
+    if (outcome === "failed") toast.error("Could not share this deal.");
   };
 
   return (
@@ -208,23 +201,19 @@ export function ProductSheet({
             </button>
 
             <DrawerFooter className="px-0 pt-2 flex flex-row gap-2">
-              <Button
-                onClick={handleAdd}
-                className="flex-1 h-9 text-xs font-semibold gap-1.5"
-                variant={added ? "secondary" : "default"}
-              >
-                {added ? (
-                  <>
-                    <Check className="h-4 w-4 text-emerald-500" />
-                    <span>Added to List</span>
-                  </>
-                ) : (
-                  <>
-                    <Plus className="h-4 w-4" />
-                    <span>Add to Shopping List</span>
-                  </>
-                )}
-              </Button>
+              {isWebUrl(product.webUrl) ? (
+                <Button asChild className="flex-1 h-9 text-xs font-semibold gap-1.5">
+                  <a href={product.webUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4" />
+                    <span>Web url</span>
+                  </a>
+                </Button>
+              ) : (
+                <Button onClick={handleShare} className="flex-1 h-9 text-xs font-semibold gap-1.5">
+                  <Share2 className="h-4 w-4" />
+                  <span>Share Deal</span>
+                </Button>
+              )}
               <DrawerClose asChild>
                 <Button variant="outline" className="h-9 px-3 text-xs">
                   Close

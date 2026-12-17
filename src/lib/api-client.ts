@@ -82,6 +82,8 @@ export interface ApiProduct {
   options?: ProductOption[] | undefined;
   flyerId?: string | null | undefined;
   imageUrl: string;
+  /** Third-party web page for this product; null when it has none. */
+  webUrl?: string | null | undefined;
   merchant?: Merchant | undefined;
   createdAt?: string | undefined;
 }

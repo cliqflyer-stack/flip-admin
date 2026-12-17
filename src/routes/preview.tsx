@@ -239,6 +239,7 @@ function DynamicPreviewPage() {
           : Number(rawProduct.offerPrice || 0),
         imageUrl: resolveImageUrl(rawProduct.imageUrl || (rawProduct as any).image),
         category: rawProduct.category,
+        webUrl: rawProduct.webUrl,
       }
     : null;
 

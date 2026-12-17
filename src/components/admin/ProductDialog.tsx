@@ -37,6 +37,8 @@ import {
   type ProductOption,
 } from "@/lib/api-client";
 import { ProductOptionsEditor } from "./ProductOptionsEditor";
+import { ProductLinkFields } from "./ProductLinkFields";
+import { isWebUrl } from "@/lib/product-links";
 
 interface ProductDialogProps {
   open: boolean;
@@ -86,6 +88,7 @@ export function ProductDialog({
   const [unit, setUnit] = useState("each");
   const [sku, setSku] = useState("");
   const [upc, setUpc] = useState("");
+  const [webUrl, setWebUrl] = useState("");
   const [options, setOptions] = useState<ProductOption[]>([]);
   const [selectedFlyerId, setSelectedFlyerId] = useState<string>("");
   const [regularPrice, setRegularPrice] = useState("9.99");
@@ -115,6 +118,7 @@ export function ProductDialog({
       setUnit(productToEdit.unit || "each");
       setSku(productToEdit.sku || "");
       setUpc(productToEdit.upc || "");
+      setWebUrl(productToEdit.webUrl || "");
       setOptions(productToEdit.options ?? []);
       setSelectedFlyerId(productToEdit.flyerId || flyerId || "");
       setRegularPrice(String(productToEdit.regularPrice ?? ""));
@@ -130,6 +134,7 @@ export function ProductDialog({
       setUnit("each");
       setSku("");
       setUpc("");
+      setWebUrl("");
       setOptions([]);
       setSelectedFlyerId(flyerId || "");
       setRegularPrice("9.99");
@@ -190,6 +195,10 @@ export function ProductDialog({
       toast.error("Choose the flyer this product belongs to");
       return;
     }
+    if (webUrl.trim() && !isWebUrl(webUrl.trim())) {
+      toast.error("Web URL must be a full address starting with https:// or http://");
+      return;
+    }
     const cleanOptions = options
       .map((o) => ({ label: o.label.trim(), value: o.value.trim() }))
       .filter((o) => o.label && o.value);
@@ -203,6 +212,7 @@ export function ProductDialog({
         unit: unit.trim() || "each",
         sku: sku.trim() || null,
         upc: upc.trim() || null,
+        webUrl: webUrl.trim() || null,
         options: cleanOptions,
         flyerId: effectiveFlyerId,
         // Both empty: the flyer shows this product without a price.
@@ -483,6 +493,12 @@ export function ProductDialog({
 
             {/* Options / variants */}
             <ProductOptionsEditor value={options} onChange={setOptions} />
+
+            <ProductLinkFields
+              webUrl={webUrl}
+              onWebUrlChange={setWebUrl}
+              productId={productToEdit?.id}
+            />
 
             {/* Pricing Section */}
             <div className="rounded-lg border p-3 bg-muted/10 space-y-2">

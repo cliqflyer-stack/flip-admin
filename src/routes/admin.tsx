@@ -28,6 +28,7 @@ import type { Hotspot, HotspotRect } from "@/lib/flyer-storage";
 import { AuthProvider, useAuth } from "@/lib/auth-context";
 import { LoginPage } from "@/components/admin/LoginPage";
 import { AdminSidebar, type AdminView } from "@/components/admin/AdminSidebar";
+import { EditRecordGate } from "@/components/admin/EditRecordGate";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { DashboardView } from "@/components/admin/DashboardView";
 import { EditorView } from "@/components/admin/EditorView";
@@ -636,14 +637,24 @@ function AdminContent() {
           )}
 
           {currentView === "edit-franchise" && (
-            <FranchiseFormScreen
-              franchise={franchiseToEdit}
-              categories={categoriesList}
-              merchants={merchantsList}
-              onCategoryCreated={(created) => setCategoriesList((prev) => [...prev, created])}
-              onSave={handleFranchiseSaved}
-              onCancel={() => handleSelectView("franchises")}
-            />
+            <EditRecordGate
+              record={franchiseToEdit}
+              loading={loading}
+              noun="franchise"
+              onBack={() => handleSelectView("franchises")}
+              onRetry={loadData}
+            >
+              {(record) => (
+                <FranchiseFormScreen
+                  franchise={record}
+                  categories={categoriesList}
+                  merchants={merchantsList}
+                  onCategoryCreated={(created) => setCategoriesList((prev) => [...prev, created])}
+                  onSave={handleFranchiseSaved}
+                  onCancel={() => handleSelectView("franchises")}
+                />
+              )}
+            </EditRecordGate>
           )}
 
           {currentView === "stores" && (
@@ -680,19 +691,29 @@ function AdminContent() {
           )}
 
           {currentView === "edit-store" && (
-            <StoreFormScreen
-              storeLocation={storeToEdit}
-              merchants={merchantsList}
-              initialMerchantId={urlFranchiseId}
-              onFranchiseCreated={(created) => setMerchantsList((prev) => [created, ...prev])}
-              onSave={(updated) => {
-                setStoreLocationsList((prev) =>
-                  prev.map((s) => (s.id === updated.id ? updated : s)),
-                );
-                handleSelectView("stores");
-              }}
-              onCancel={() => handleSelectView("stores")}
-            />
+            <EditRecordGate
+              record={storeToEdit}
+              loading={loading}
+              noun="store"
+              onBack={() => handleSelectView("stores")}
+              onRetry={loadData}
+            >
+              {(record) => (
+                <StoreFormScreen
+                  storeLocation={record}
+                  merchants={merchantsList}
+                  initialMerchantId={urlFranchiseId}
+                  onFranchiseCreated={(created) => setMerchantsList((prev) => [created, ...prev])}
+                  onSave={(updated) => {
+                    setStoreLocationsList((prev) =>
+                      prev.map((s) => (s.id === updated.id ? updated : s)),
+                    );
+                    handleSelectView("stores");
+                  }}
+                  onCancel={() => handleSelectView("stores")}
+                />
+              )}
+            </EditRecordGate>
           )}
 
           {currentView === "products" && (
@@ -730,17 +751,31 @@ function AdminContent() {
           )}
 
           {currentView === "edit-product" && (
-            <ProductFormScreen
-              product={productToEdit}
-              merchants={merchantsList}
-              flyers={flyersList}
-              onSave={(updated) => {
-                setCatalogProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-                setFlyerProducts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
-                handleSelectView("products");
-              }}
-              onCancel={() => handleSelectView("products")}
-            />
+            <EditRecordGate
+              record={productToEdit}
+              loading={loading}
+              noun="product"
+              onBack={() => handleSelectView("products")}
+              onRetry={loadData}
+            >
+              {(record) => (
+                <ProductFormScreen
+                  product={record}
+                  merchants={merchantsList}
+                  flyers={flyersList}
+                  onSave={(updated) => {
+                    setCatalogProducts((prev) =>
+                      prev.map((p) => (p.id === updated.id ? updated : p)),
+                    );
+                    setFlyerProducts((prev) =>
+                      prev.map((p) => (p.id === updated.id ? updated : p)),
+                    );
+                    handleSelectView("products");
+                  }}
+                  onCancel={() => handleSelectView("products")}
+                />
+              )}
+            </EditRecordGate>
           )}
 
           {currentView === "settings" && <SettingsView />}
